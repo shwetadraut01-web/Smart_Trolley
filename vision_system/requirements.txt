@@ -1,0 +1,9 @@
+opencv-python
+pytesseract
+pyserial
+pyttsx3
+numpy
+flask
+flask-socketio
+SpeechRecognition
+pyaudio

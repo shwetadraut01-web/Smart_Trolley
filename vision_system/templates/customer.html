@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Smart Cart Interface</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.1/socket.io.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        :root {
+            --bg-color: #fcfaf8; 
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --primary: #f97316; 
+            --secondary: #f59e0b; 
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-blue: #3b82f6;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex; flex-direction: column;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        /* Top Header */
+        header { text-align: center; margin-bottom: 20px; animation: fadeInDown 0.8s ease-out; }
+        header h1 { font-size: 2.5rem; background: -webkit-linear-gradient(45deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        header p { color: var(--text-muted); font-size: 1.1rem; }
+
+        /* Current Bill Container */
+        .bill-container {
+            background: var(--panel-bg);
+            border-radius: 24px; padding: 30px; text-align: center;
+            border: 2px solid rgba(0, 0, 0, 0.05);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            margin-bottom: 20px;
+        }
+        .bill-container h2 { font-size: 1.5rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 2px; font-weight: 600; margin-bottom: 10px; }
+        .bill-amount { font-size: 5rem; font-weight: 700; color: var(--text-main); line-height: 1; }
+        .currency { color: var(--accent-green); font-size: 3rem; vertical-align: top; margin-right: 5px; }
+
+        /* Horizontal Split for Map and List */
+        .middle-section {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-grow: 1;
+        }
+
+        /* Recent Scans Box */
+        .recent-scans-box {
+            background: var(--panel-bg); border-radius: 20px; padding: 20px;
+            border: 2px solid rgba(0, 0, 0, 0.05);
+            display: flex; flex-direction: column;
+        }
+        .recent-scans-box h3 { font-size: 1.2rem; color: var(--text-muted); margin-bottom: 15px; }
+        
+        .scan-feed { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; max-height: 400px; padding-right: 5px; }
+        .scan-feed::-webkit-scrollbar { width: 6px; }
+        .scan-feed::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 4px; }
+        
+        .scan-item {
+            background: white; padding: 15px; border-radius: 12px;
+            border-left: 4px solid var(--accent-green);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.03); border-top: 1px solid rgba(0,0,0,0.03); border-right: 1px solid rgba(0,0,0,0.03); border-bottom: 1px solid rgba(0,0,0,0.03);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .scan-text { font-weight: 600; font-size: 1.1rem; }
+        .scan-price { color: var(--accent-green); font-weight: 700; font-size: 1.2rem; }
+
+        /* Store Map specific for Customer */
+        .map-box {
+            background: var(--panel-bg); border-radius: 20px; padding: 20px;
+            border: 2px solid rgba(0, 0, 0, 0.05); display: flex; flex-direction: column;
+        }
+        .map-box h3 { font-size: 1.2rem; color: var(--text-muted); margin-bottom: 15px; text-align: center; }
+
+        .store-map {
+            display: grid; flex-grow: 1;
+            grid-template-areas: 
+                "a1 path a4"
+                "a2 path a5"
+                "a3 path checkout";
+            gap: 10px; grid-template-columns: 1fr 40px 1fr; grid-template-rows: 1fr 1fr 1fr;
+            background: #fafafa; border: 2px dashed #e5e7eb; border-radius: 12px; padding: 10px;
+        }
+        .aisle {
+            background: white; border: 2px solid #e5e7eb; border-radius: 8px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-weight: 600; font-size: 1rem; color: var(--text-main); text-align: center;
+            transition: all 0.4s ease;
+        }
+        .aisle span { font-size: 0.75rem; color: var(--text-muted); font-weight: 400; margin-top: 4px; }
+        
+        .aisle-1 { grid-area: a1; } .aisle-2 { grid-area: a2; } .aisle-3 { grid-area: a3; }
+        .aisle-4 { grid-area: a4; } .aisle-5 { grid-area: a5; }
+        .checkout-zone { grid-area: checkout; background: #ecfdf5; border-color: var(--accent-green); color: var(--accent-green); }
+        .pathway { grid-area: path; background: #f3f4f6; border-radius: 4px; }
+
+        .aisle.highlighted {
+            background: #eff6ff; border-color: var(--accent-blue);
+            color: var(--accent-blue); animation: pulse-blue 1.5s infinite; transform: scale(1.05); z-index: 10;
+        }
+
+        /* SOS Button */
+        .sos-button {
+            background: var(--accent-red); color: white; border: none; border-radius: 20px;
+            padding: 25px; font-size: 1.8rem; font-weight: 700; cursor: pointer;
+            box-shadow: 0 10px 20px rgba(239, 68, 68, 0.3); transition: all 0.2s;
+            display: flex; align-items: center; justify-content: center; gap: 15px; width: 100%;
+        }
+        .sos-button:active { transform: scale(0.95); box-shadow: 0 5px 10px rgba(239, 68, 68, 0.4); }
+
+        /* Overlays */
+        #checkout-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(16, 185, 129, 0.95); z-index: 100;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            color: white; text-align: center;
+        }
+        #checkout-overlay h1 { font-size: 4rem; margin-bottom: 20px; }
+        #checkout-overlay p { font-size: 2rem; }
+
+        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-15px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse-blue { 0%, 100% { box-shadow: 0 0 10px rgba(59, 130, 246, 0.3); } 50% { box-shadow: 0 0 25px rgba(59, 130, 246, 0.6); } }
+
+        @media (max-width: 700px) {
+            .middle-section { grid-template-columns: 1fr; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Smart Trolley</h1>
+        <p>Your Personal Shopping Assistant</p>
+    </header>
+
+    <div class="bill-container">
+        <h2>Your Total Bill</h2>
+        <div class="bill-amount">
+            <span class="currency">₹</span><span id="total-revenue">0.00</span>
+        </div>
+    </div>
+
+    <div class="middle-section">
+        <!-- Receipt Feed -->
+        <div class="recent-scans-box">
+            <h3>🛒 Your Basket</h3>
+            <div class="scan-feed" id="scan-feed">
+                <div class="scan-item" style="opacity: 0.5; border-left-color: #d1d5db;">
+                    <div class="scan-text">Start scanning items...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Map Guidance -->
+        <div class="map-box">
+            <h3>📍 Store Navigation</h3>
+            <div class="store-map" id="store-map">
+                <div class="aisle aisle-1" id="Aisle 1">Aisle 1<span>Milk/Dairy</span></div>
+                <div class="aisle aisle-2" id="Aisle 2">Aisle 2<span>Bread</span></div>
+                <div class="aisle aisle-3" id="Aisle 3">Aisle 3<span>Medicines</span></div>
+                <div class="pathway"></div>
+                <div class="aisle aisle-4" id="Aisle 4">Aisle 4<span>Fruits/Veg</span></div>
+                <div class="aisle aisle-5" id="Aisle 5">Aisle 5<span>Snacks</span></div>
+                <div class="aisle checkout-zone" id="Counter 2">Counter 2<span>Checkout</span></div>
+            </div>
+            <p style="text-align:center; font-size:0.9rem; color:var(--text-muted); margin-top: 10px;">Press 'v' and ask "Where is..." to highlight!</p>
+        </div>
+    </div>
+
+    <button class="sos-button" onclick="triggerSOS()">
+        <i class="ph ph-warning"></i> Call For Assistance
+    </button>
+    
+    <div style="text-align: center; margin-top: 30px;">
+        <a href="/admin" style="color: var(--text-muted); text-decoration: none; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 5px;">
+            <i class="ph ph-lock-key"></i> Manager Login Portal
+        </a>
+    </div>
+
+    <!-- Full Screen Checkout Overlay -->
+    <div id="checkout-overlay">
+        <h1><i class="ph ph-check-circle" style="display:block; font-size:6rem; margin-bottom:20px;"></i>Checkout Ready</h1>
+        <p id="checkout-text">Please proceed to Counter 2 to pay ₹0.00</p>
+    </div>
+
+    <script>
+        const socket = io();
+
+        const revenueEl = document.getElementById('total-revenue');
+        const scanFeed = document.getElementById('scan-feed');
+        const overlay = document.getElementById('checkout-overlay');
+        
+        let totalRevenue = 0.0;
+        let isFirstScan = true;
+
+        // Button action
+        function triggerSOS() {
+            socket.emit('manual_sos');
+            const btn = document.querySelector('.sos-button');
+            btn.innerHTML = `<i class="ph ph-check-circle"></i> Help is on the way!`;
+            setTimeout(() => {
+                btn.innerHTML = `<i class="ph ph-warning"></i> Call For Assistance`;
+            }, 5000);
+        }
+
+        // Websocket Listeners
+        socket.on('init_state', (data) => {
+            totalRevenue = data.total;
+            revenueEl.innerText = totalRevenue.toFixed(2);
+        });
+
+        socket.on('item_scanned', (data) => {
+            totalRevenue += data.price;
+            revenueEl.innerText = totalRevenue.toFixed(2);
+            
+            if(isFirstScan) { scanFeed.innerHTML = ''; isFirstScan = false; }
+            
+            const el = document.createElement('div');
+            el.className = 'scan-item';
+            el.innerHTML = `
+                <div class="scan-text">Scanned Product</div>
+                <div class="scan-price">₹${data.price.toFixed(2)}</div>
+            `;
+            scanFeed.prepend(el);
+            
+            document.querySelectorAll('.aisle').forEach(el => el.classList.remove('highlighted'));
+        });
+
+        socket.on('highlight_map', (data) => {
+            document.querySelectorAll('.aisle').forEach(el => {
+                const innerData = el.getAttribute('data-orig') || el.innerHTML;
+                if(!el.getAttribute('data-orig')) el.setAttribute('data-orig', innerData);
+                el.classList.remove('highlighted');
+                el.innerHTML = innerData; 
+            });
+            
+            const aisleEl = document.getElementById(data.aisle);
+            if (aisleEl) {
+                aisleEl.classList.add('highlighted');
+                if(!aisleEl.getAttribute('data-orig')) aisleEl.setAttribute('data-orig', aisleEl.innerHTML);
+                
+                aisleEl.innerHTML = `<strong>${data.aisle}</strong><br><span style="font-size: 0.9rem; color:var(--accent-blue); opacity: 1; font-weight:600">📍 ${data.item}</span>`;
+                
+                setTimeout(() => {
+                    aisleEl.classList.remove('highlighted');
+                    aisleEl.innerHTML = aisleEl.getAttribute('data-orig');
+                }, 15000);
+            }
+        });
+
+        socket.on('checkout_ready', (data) => {
+            overlay.style.display = 'flex';
+            document.getElementById('checkout-text').innerText = `Please proceed to Counter 2 to pay ₹${data.total.toFixed(2)}`;
+            new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU...').play().catch(e=>{});
+        });
+
+    </script>
+</body>
+</html>

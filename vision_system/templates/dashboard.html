@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supermarket Warm Command Center</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.1/socket.io.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Phosphor Icons for aesthetic UI elements -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        :root {
+            /* Warm Cream Palette */
+            --bg-color: #fcfaf8; 
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --primary: #f97316; /* Warm Orange */
+            --secondary: #f59e0b; /* Warm Yellow */
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-blue: #3b82f6;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border-light: rgba(0, 0, 0, 0.05);
+            --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.04);
+            --shadow-hover: 0 20px 40px rgba(249, 115, 22, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at top right, #fef3c7, transparent 60%),
+                              radial-gradient(circle at bottom left, #ffedd5, transparent 60%);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 20px 40px;
+        }
+
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 30px; animation: fadeInDown 0.8s ease-out;
+        }
+        
+        .logo-area h1 {
+            font-size: 2.2rem;
+            background: -webkit-linear-gradient(45deg, var(--primary), var(--accent-red));
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+        .logo-area p { color: var(--text-muted); font-size: 1rem; font-weight: 400; }
+        
+        .header-status {
+            display: flex; gap: 20px; align-items: center;
+        }
+        .status-badge {
+            padding: 8px 16px; border-radius: 50px; font-weight: 600; font-size: 0.9rem;
+            background: rgba(16, 185, 129, 0.1); color: var(--accent-green);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .status-badge.live::before {
+            content: ''; width: 8px; height: 8px; background: var(--accent-green); border-radius: 50%;
+            animation: pulse-green 2s infinite;
+        }
+
+        /* 3-Column Layout */
+        .command-center {
+            display: grid;
+            grid-template-columns: 320px 1fr 340px;
+            gap: 25px;
+            max-width: 1600px; margin: 0 auto;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border-radius: 16px; padding: 25px;
+            border: 1px solid var(--border-light);
+            box-shadow: var(--shadow-soft);
+            transition: all 0.3s ease;
+            display: flex; flex-direction: column;
+            position: relative; overflow: hidden;
+        }
+        .panel:hover { box-shadow: var(--shadow-hover); transform: translateY(-3px); }
+        .panel::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+            background: var(--border-light); transition: all 0.3s;
+        }
+        .panel:hover::before { background: linear-gradient(90deg, var(--primary), var(--secondary)); }
+
+        .panel-header {
+            display: flex; align-items: center; gap: 10px; margin-bottom: 20px;
+            color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; font-size: 0.85rem;
+        }
+        .panel-header i { font-size: 1.2rem; color: var(--primary); }
+
+        /* Metric Widget */
+        .metric-value { font-size: 2.8rem; font-weight: 700; color: var(--text-main); line-height: 1; margin-bottom: 5px; }
+        .metric-sub { font-size: 0.9rem; color: var(--text-muted); }
+        .trend-up { color: var(--accent-green); font-weight: 600; font-size: 0.85rem; display: flex; align-items: center; gap: 4px; mt-2}
+        
+        /* Layout Wrappers */
+        .left-col { display: grid; gap: 20px; grid-template-rows: auto auto auto auto 1fr; }
+        .mid-col { display: grid; gap: 20px; grid-template-rows: auto auto 1fr; }
+        .right-col { display: grid; gap: 20px; grid-template-rows: 1fr 1fr 1.5fr; }
+
+        /* Alert Box Overrides */
+        #alert-box { display: none; background: #fffafa; border-top: 4px solid var(--accent-red); animation: pulse-red 2s infinite; }
+        #alert-box.abandoned { border-top-color: var(--primary); animation: pulse-orange 2s infinite; }
+        #alert-box.checkout { border-top-color: var(--accent-green); animation: pulse-green 2s infinite; background: #f2fbf7;}
+        #alert-box h2 { color: var(--accent-red); font-size: 1.8rem; margin-bottom: 5px; font-weight: 700; }
+        #alert-box.checkout h2 { color: var(--accent-green); }
+
+        /* Chart Canvas */
+        .chart-container { position: relative; height: 260px; width: 100%; margin-top: 15px; }
+
+        /* Interactive SVG-like Supermarket Map using CSS Grid */
+        .map-container { flex-grow: 1; display: flex; flex-direction: column; background: #fafafa; border-radius: 12px; border: 2px dashed #e5e7eb; padding: 20px; }
+        .store-map {
+            display: grid; flex-grow: 1;
+            grid-template-areas: 
+                "a1 path a4"
+                "a2 path a5"
+                "a3 path checkout";
+            gap: 15px; grid-template-columns: 1fr 50px 1fr; grid-template-rows: 1fr 1fr 1fr;
+        }
+        .aisle {
+            background: white; border: 2px solid #e5e7eb; border-radius: 8px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-weight: 600; font-size: 1rem; color: var(--text-main); text-align: center;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); position: relative;
+        }
+        .aisle span { font-size: 0.75rem; color: var(--text-muted); font-weight: 400; margin-top: 4px; }
+        
+        .aisle-1 { grid-area: a1; } .aisle-2 { grid-area: a2; } .aisle-3 { grid-area: a3; }
+        .aisle-4 { grid-area: a4; } .aisle-5 { grid-area: a5; }
+        .checkout-zone { grid-area: checkout; background: #ecfdf5; border-color: #10b981; color: #10b981; }
+
+        .pathway { grid-area: path; background: #f3f4f6; border-radius: 4px; position: relative; }
+        
+        /* Map Highlighting Event */
+        .aisle.highlighted {
+            background: #eff6ff; border-color: var(--accent-blue);
+            color: var(--accent-blue); animation: pulse-blue 1.5s infinite; transform: scale(1.05); z-index: 10;
+        }
+
+        /* Feeds & Lists */
+        .feed-list { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 5px; flex-grow: 1; height: 100px;} /* height is dynamic */
+        .feed-list::-webkit-scrollbar { width: 6px; }
+        .feed-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 4px; }
+
+        .feed-item {
+            background: white; padding: 12px 15px; border-radius: 8px;
+            display: flex; align-items: center; gap: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02); border: 1px solid rgba(0,0,0,0.03);
+            border-left: 4px solid var(--primary);
+        }
+        .feed-item.log { border-left-color: var(--text-muted); }
+        .feed-item.alert { border-left-color: var(--accent-red); background: #fffafa;}
+        .feed-item.inventory { border-left-color: var(--primary); }
+        .feed-icon { width: 40px; height: 40px; border-radius: 50%; background: #fff7ed; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 1.2rem; }
+        
+        .feed-content { flex-grow: 1; }
+        .feed-title { font-weight: 600; font-size: 0.95rem; color: var(--text-main); display: flex; justify-content: space-between; }
+        .feed-desc { font-size: 0.8rem; color: var(--text-muted); }
+        .feed-price { font-weight: 700; color: var(--accent-green); }
+
+        /* Custom Mini Widgets */
+        .staff-board { display: flex; flex-direction: column; gap: 10px; }
+        .staff-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; }
+        .staff-avatar { display: flex; align-items: center; gap: 8px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-green); }
+        
+        .progress-bar-bg { width: 100%; height: 8px; background: #e5e7eb; border-radius: 10px; margin-top: 8px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--secondary), var(--primary)); width: 85%; transition: width 1s; }
+
+        /* Keyframes */
+        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-15px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse-green { 0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); } 50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); } }
+        @keyframes pulse-red { 0%, 100% { box-shadow: 0 0 10px rgba(239, 68, 68, 0.2); } 50% { box-shadow: 0 0 30px rgba(239, 68, 68, 0.5); } }
+        @keyframes pulse-orange { 0%, 100% { box-shadow: 0 0 10px rgba(249, 115, 22, 0.2); } 50% { box-shadow: 0 0 30px rgba(249, 115, 22, 0.5); } }
+        @keyframes pulse-blue { 0%, 100% { box-shadow: 0 0 10px rgba(59, 130, 246, 0.3); } 50% { box-shadow: 0 0 25px rgba(59, 130, 246, 0.6); } }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-area">
+            <h1>Supermarket Command Center</h1>
+            <p>10+ Feature AI Orchestration & Interactive Floorplan</p>
+        </div>
+        <div class="header-status">
+            <div class="status-badge"><i class="ph ph-thermometer"></i> <span id="env-temp">22.4°C</span></div>
+            <div class="status-badge live"><i class="ph ph-broadcast"></i> System Online</div>
+        </div>
+    </header>
+
+    <div class="command-center">
+        
+        <!-- LEFT COLUMN: Metrics & Staff -->
+        <div class="left-col">
+            <!-- 1. Active Carts -->
+            <div class="panel">
+                <div class="panel-header"><i class="ph ph-shopping-cart"></i> Active Smart Trolleys</div>
+                <div class="metric-value" id="active-carts">1</div>
+                <div class="metric-sub">Cart #1 connected on Network</div>
+            </div>
+
+            <!-- 2. Staff & Register Board -->
+            <div class="panel">
+                <div class="panel-header"><i class="ph ph-users"></i> Staff Shift Status</div>
+                <div class="staff-board">
+                    <div class="staff-row"><div class="staff-avatar"><div class="dot"></div> Manager Sarah</div><span>On Duty</span></div>
+                    <div class="staff-row"><div class="staff-avatar"><div class="dot"></div> Counter 2 (Cashier)</div><span>Open</span></div>
+                    <div class="staff-row"><div class="staff-avatar"><div class="dot" style="background:#e5e7eb"></div> Counter 1</div><span style="color:var(--text-muted)">Closed</span></div>
+                </div>
+            </div>
+
+            <!-- 3. Store Footfall -->
+            <div class="panel">
+                <div class="panel-header"><i class="ph ph-person-simple-walk"></i> Live Footfall Tracker</div>
+                <div class="metric-value" id="footfall">42</div>
+                <div class="trend-up"><i class="ph ph-trend-up"></i> +12 vs last hour</div>
+            </div>
+
+            <!-- 4. Environment & Fridges -->
+            <div class="panel">
+                <div class="panel-header"><i class="ph ph-snowflake"></i> Fridge Zone Temp</div>
+                <div class="metric-value" style="color: var(--accent-blue)" id="fridge-temp">3.2°C</div>
+                <div class="metric-sub">Optimal: 2°C - 5°C</div>
+            </div>
+            
+            <!-- 5. Customer Satisfaction -->
+            <div class="panel">
+                <div class="panel-header"><i class="ph ph-smiley"></i> Live CSAT Score</div>
+                <div class="metric-value">94%</div>
+                <div class="progress-bar-bg"><div class="progress-bar-fill" id="csat-bar" style="width: 94%"></div></div>
+            </div>
+        </div>
+
+        <!-- MID COLUMN: Focus & Map -->
+        <div class="mid-col">
+            <!-- 6. Alert Command UI -->
+            <div class="panel" id="alert-box">
+                <h2 id="alert-msg">SOS TRIGGERED</h2>
+                <div class="metric-sub" id="alert-desc" style="font-size: 1.1rem">Elderly customer in Trolley #1 requires assistance.</div>
+            </div>
+
+            <!-- 7. Live Sales Analytics Chart -->
+            <div class="panel" style="padding-bottom: 10px;">
+                <div class="panel-header" style="justify-content: space-between;">
+                    <span style="display:flex; align-items:center; gap:10px;"><i class="ph ph-chart-line-up"></i> Live Revenue Analytics</span>
+                    <span class="metric-value" style="font-size: 2rem; color: var(--accent-green); margin:0;">₹<span id="total-revenue">0.00</span></span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="revenueChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 8. Interactive floor plan -->
+            <div class="panel" style="flex-grow: 1;">
+                <div class="panel-header"><i class="ph ph-map-trifold"></i> Internal Supermarket Topology Matrix</div>
+                <div class="map-container">
+                    <div class="store-map" id="store-map">
+                        <div class="aisle aisle-1" id="Aisle 1">Aisle 1<span>Milk & Dairy</span></div>
+                        <div class="aisle aisle-2" id="Aisle 2">Aisle 2<span>Bread & Bakery</span></div>
+                        <div class="aisle aisle-3" id="Aisle 3">Aisle 3<span>Medicines</span></div>
+                        <div class="pathway"></div>
+                        <div class="aisle aisle-4" id="Aisle 4">Aisle 4<span>Fruits & Veg</span></div>
+                        <div class="aisle aisle-5" id="Aisle 5">Aisle 5<span>Snacks</span></div>
+                        <div class="aisle checkout-zone" id="Counter 2">Counter 2<span>Checkout</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Feeds & Logs -->
+        <div class="right-col">
+            <!-- 9. Recent Scans Feed -->
+            <div class="panel">
+                <div class="panel-header"><i class="ph ph-barcode"></i> Live Trolley Scans</div>
+                <div class="feed-list" id="scan-feed">
+                    <div class="feed-item" style="opacity: 0.5">
+                        <div class="feed-icon"><i class="ph ph-shopping-bag"></i></div>
+                        <div class="feed-content"><div class="feed-title">Waiting for scans...</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 10. Smart Inventory Alerts -->
+            <div class="panel">
+                <div class="panel-header"><i class="ph ph-warning-circle"></i> Smart Shelf Inventory</div>
+                <div class="feed-list">
+                    <div class="feed-item inventory">
+                        <div class="feed-icon" style="color: var(--accent-red); background: #fef2f2;"><i class="ph ph-package"></i></div>
+                        <div class="feed-content">
+                            <div class="feed-title">Whole Wheat Bread <span>Aisle 2</span></div>
+                            <div class="feed-desc" style="color: var(--accent-red)">Low Stock: 3 units remaining</div>
+                        </div>
+                    </div>
+                    <div class="feed-item inventory">
+                        <div class="feed-icon" style="color: var(--secondary); background: #fffbeb;"><i class="ph ph-package"></i></div>
+                        <div class="feed-content">
+                            <div class="feed-title">Paracetamol <span>Aisle 3</span></div>
+                            <div class="feed-desc" style="color: var(--secondary)">Stock: 12 units remaining</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 11. Dietary Guardian & System Logs -->
+            <div class="panel">
+                <div class="panel-header"><i class="ph ph-terminal-window"></i> System Activity Log</div>
+                <div class="feed-list" id="log-container">
+                    <div class="feed-item log">
+                        <div class="feed-content">
+                            <div class="feed-title">System Orchestrator Online <span class="log-time" id="init-time"></span></div>
+                            <div class="feed-desc">WebSockets connected successfully.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script>
+        document.getElementById('init-time').innerText = new Date().toLocaleTimeString();
+        const socket = io();
+
+        // Elements
+        const revenueEl = document.getElementById('total-revenue');
+        const alertBox = document.getElementById('alert-box');
+        const alertMsg = document.getElementById('alert-msg');
+        const alertDesc = document.getElementById('alert-desc');
+        const logContainer = document.getElementById('log-container');
+        const scanFeed = document.getElementById('scan-feed');
+        
+        let totalRevenue = 0.0;
+        let isFirstScan = true;
+
+        // Mock Live Feature Intervals (Makes Dashboard feel alive)
+        setInterval(() => {
+            const tempBase = 22.4;
+            document.getElementById('env-temp').innerText = (tempBase + (Math.random()*0.4 - 0.2)).toFixed(1) + '°C';
+            
+            const fridgeBase = 3.2;
+            document.getElementById('fridge-temp').innerText = (fridgeBase + (Math.random()*0.6 - 0.3)).toFixed(1) + '°C';
+            
+            if(Math.random() > 0.7) {
+                const footfall = parseInt(document.getElementById('footfall').innerText);
+                document.getElementById('footfall').innerText = footfall + (Math.random() > 0.5 ? 1 : -1);
+            }
+            
+            if(Math.random() > 0.8) {
+                document.getElementById('csat-bar').style.width = (90 + Math.random()*8) + '%';
+            }
+        }, 3000);
+
+        // Chart.js Setup
+        const ctx = document.getElementById('revenueChart').getContext('2d');
+        
+        // Gradient for chart
+        let gradient = ctx.createLinearGradient(0, 0, 0, 400);
+        gradient.addColorStop(0, 'rgba(16, 185, 129, 0.4)'); // Green start
+        gradient.addColorStop(1, 'rgba(16, 185, 129, 0.0)'); // Transparent end
+
+        let timeLabels = [];
+        let revenueData = [];
+        for(let i=10; i>=0; i--) { // Mock historical
+            let d = new Date(); d.setMinutes(d.getMinutes() - i*2);
+            timeLabels.push(d.getHours() + ":" + (d.getMinutes()<10?'0':'') + d.getMinutes());
+            revenueData.push(i === 10 ? 0 : Math.floor(Math.random()*500)); 
+        }
+
+        const revChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: timeLabels,
+                datasets: [{
+                    label: 'Live Revenue (₹)',
+                    data: revenueData,
+                    borderColor: '#10b981', backgroundColor: gradient,
+                    borderWidth: 3, pointBackgroundColor: '#fff',
+                    pointBorderColor: '#10b981', pointBorderWidth: 2,
+                    pointRadius: 4, pointHoverRadius: 6, fill: true, tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: '#6b7280', font: { family: 'Outfit'} } },
+                    y: { grid: { color: 'rgba(0,0,0,0.05)', borderDash: [5,5] }, ticks: { color: '#6b7280', font: { family: 'Outfit'} }, beginAtZero: true }
+                },
+                interaction: { mode: 'nearest', axis: 'x', intersect: false }
+            }
+        });
+
+        // Helper: Add Log
+        function addLog(title, desc, type='log') {
+            const el = document.createElement('div');
+            el.className = `feed-item ${type}`;
+            const timeStr = new Date().toLocaleTimeString();
+            el.innerHTML = `
+                <div class="feed-content">
+                    <div class="feed-title">${title} <span style="font-size:0.8rem; color:#9ca3af; font-weight:normal">${timeStr}</span></div>
+                    <div class="feed-desc">${desc}</div>
+                </div>`;
+            logContainer.prepend(el);
+            if(logContainer.children.length > 30) logContainer.lastChild.remove();
+        }
+
+        // Helper: Add Scan
+        function addScan(price) {
+            if(isFirstScan) { scanFeed.innerHTML = ''; isFirstScan = false; }
+            const el = document.createElement('div');
+            el.className = 'feed-item';
+            el.innerHTML = `
+                <div class="feed-icon"><i class="ph ph-barcode"></i></div>
+                <div class="feed-content">
+                    <div class="feed-title">Product Scanned <span class="feed-price">+₹${price.toFixed(2)}</span></div>
+                    <div class="feed-desc">Trolley #1 • Authenticated</div>
+                </div>`;
+            scanFeed.prepend(el);
+        }
+
+        // Socket Events
+        socket.on('init_state', (data) => {
+            totalRevenue = data.total;
+            revenueEl.innerText = totalRevenue.toFixed(2);
+            if(totalRevenue > 0) {
+                // Update chart's latest point
+                revenueData[revenueData.length-1] = totalRevenue;
+                revChart.update();
+                addLog('State Synced', `Restored revenue status: ₹${data.total.toFixed(2)}`);
+            }
+        });
+
+        socket.on('item_scanned', (data) => {
+            totalRevenue += data.price;
+            revenueEl.innerText = totalRevenue.toFixed(2);
+            
+            // Update chart live
+            revenueData[revenueData.length-1] = totalRevenue;
+            revChart.update();
+
+            addScan(data.price);
+            
+            alertBox.style.display = 'none';
+            document.querySelectorAll('.aisle').forEach(el => el.classList.remove('highlighted'));
+        });
+
+        socket.on('sos_alert', () => {
+            alertBox.style.display = 'flex';
+            alertBox.className = 'panel'; // reset
+            alertMsg.innerText = "SOS ALARM TRIGGERED";
+            alertDesc.innerText = "Elderly customer requires assistance. No activity for 150 seconds.";
+            addLog('🚨 Critical Alert', 'SOS triggered in Trolley #1', 'alert');
+            new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU...').play().catch(e=>{});
+        });
+
+        socket.on('abandoned_alert', () => {
+            alertBox.style.display = 'flex';
+            alertBox.className = 'panel abandoned';
+            alertMsg.innerText = "CART ABANDONED WARNING";
+            alertDesc.innerText = "Cart has been inactive for over 5 minutes. Ping sent to manager app.";
+            addLog('⚠️ Abandonment', 'Trolley #1 idle over 5m.', 'alert');
+        });
+        
+        socket.on('checkout_ready', (data) => {
+            alertBox.style.display = 'flex';
+            alertBox.className = 'panel checkout';
+            alertMsg.innerText = "CHECKOUT ROUTING ACTIVE";
+            alertDesc.innerText = `Trolley #1 cart closed. Preparing final digital bill for ₹${data.total.toFixed(2)} at Counter 2.`;
+            addLog('✅ Checkout Intent', `Routing customer. Total: ₹${data.total.toFixed(2)}`);
+            
+            document.querySelectorAll('.aisle').forEach(el => el.classList.remove('highlighted'));
+            document.getElementById('Counter 2').classList.add('highlighted');
+            
+            new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU...').play().catch(e=>{});
+        });
+
+        socket.on('highlight_map', (data) => {
+            document.querySelectorAll('.aisle').forEach(el => {
+                const innerData = el.getAttribute('data-orig') || el.innerHTML;
+                if(!el.getAttribute('data-orig')) el.setAttribute('data-orig', innerData);
+                el.classList.remove('highlighted');
+                el.innerHTML = innerData; // reset immediately
+            });
+            
+            const aisleEl = document.getElementById(data.aisle);
+            if (aisleEl) {
+                aisleEl.classList.add('highlighted');
+                if(!aisleEl.getAttribute('data-orig')) aisleEl.setAttribute('data-orig', aisleEl.innerHTML);
+                
+                aisleEl.innerHTML = `${data.aisle}<br><span style="font-size: 0.9rem; color:var(--accent-blue); opacity: 1; font-weight:600">🔍 Routing: ${data.item}</span>`;
+                addLog('🗺️ Smart Route Ping', `Voice requested path to ${data.aisle} for ${data.item}`);
+                
+                setTimeout(() => {
+                    aisleEl.classList.remove('highlighted');
+                    aisleEl.innerHTML = aisleEl.getAttribute('data-orig');
+                }, 15000);
+            }
+        });
+
+    </script>
+</body>
+</html>
