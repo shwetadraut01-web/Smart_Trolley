@@ -4,11 +4,7 @@
 
 **AI Vision, IoT Expiry Verification & Multilingual Voice Assistance for Automated Retail**
 
-[![Repository](https://img.shields.io/badge/GitHub-Smart__Trolley-181717?style=for-the-badge&logo=github)](https://github.com/shwetadraut01-web/Smart_Trolley)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![ESP8266](https://img.shields.io/badge/MCU-ESP8266%20NodeMCU-00979D?style=for-the-badge&logo=arduino&logoColor=white)](https://www.arduino.cc/)
-[![OpenCV](https://img.shields.io/badge/Vision-OpenCV%20%2B%20Tesseract-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)](https://opencv.org/)
-[![Flask](https://img.shields.io/badge/Backend-Flask--SocketIO-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+**Stack:** Python 3.10+ · ESP8266 NodeMCU · OpenCV & Tesseract OCR · Flask-SocketIO
 
 *An end-to-end edge IoT and computer vision prototype that scans product prices and expiry dates in real time, validates freshness on-device, guides shoppers by voice, and streams live cart telemetry to a store management dashboard.*
 
