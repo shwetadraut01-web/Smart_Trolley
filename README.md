@@ -23,7 +23,6 @@ By combining an **ESP8266 NodeMCU** edge controller (with a DS3231 RTC, 16×2 I2
 - [Project Structure](#-project-structure)
 - [Installation & Setup](#-installation--setup)
 - [Usage & Controls](#-usage--controls)
-- [Screenshots & Prototype](#-screenshots--prototype)
 - [Future Enhancements](#-future-enhancements)
 
 ---
@@ -47,12 +46,6 @@ By combining an **ESP8266 NodeMCU** edge controller (with a DS3231 RTC, 16×2 I2
 ---
 
 ## 🏗️ System Architecture
-
-### Architecture Overview
-
-![Smart Trolley System Architecture](images/architecture.png)
-
-### End-to-End Data Flow
 
 ```mermaid
 flowchart TD
@@ -228,21 +221,14 @@ Smart_Trolley/
 ├── README.md
 ├── smart_trolley_firmware/
 │   └── smart_trolley_firmware.ino   # NodeMCU ESP8266 firmware (RTC, LCD, LEDs, button)
-├── vision_system/
-│   ├── main.py                      # OpenCV + OCR + Serial + Voice + Flask-SocketIO server
-│   ├── requirements.txt             # Python dependencies
-│   ├── test_regex.py                # Standalone test script for price/expiry regex parsing
-│   └── templates/
-│       ├── customer.html            # Customer tablet dashboard (/)
-│       ├── dashboard.html           # Manager command center (/admin)
-│       └── login.html               # Manager login portal (/login)
-└── images/
-    ├── architecture.png             # System architecture diagram
-    ├── Hardware.png.jpeg            # Breadboard hardware prototype
-    ├── vision.png                   # OpenCV scanner window & terminal log
-    ├── Dashboard.png                # Customer tablet UI screenshot
-    ├── admin.png                    # Manager command center screenshot
-    └── Terminal.png                 # Serial TX & multilingual voice log
+└── vision_system/
+    ├── main.py                      # OpenCV + OCR + Serial + Voice + Flask-SocketIO server
+    ├── requirements.txt             # Python dependencies
+    ├── test_regex.py                # Standalone test script for price/expiry regex parsing
+    └── templates/
+        ├── customer.html            # Customer tablet dashboard (/)
+        ├── dashboard.html           # Manager command center (/admin)
+        └── login.html               # Manager login portal (/login)
 ```
 
 ---
@@ -307,35 +293,6 @@ Open in your browser:
 | **Hardware button — Short press** | Confirms and adds a **yellow / near-expiry** item to the bill. |
 | **Hardware button — Long press (>1.5 s)** | Cycles voice language (`English → Hindi → Marathi → Gujarati → Bengali`). |
 | **Call For Assistance (Web UI)** | Emits a manual `sos_alert` to the Manager Command Center. |
-
----
-
-## 📸 Screenshots & Prototype
-
-### Hardware Prototype
-Breadboard assembly with NodeMCU ESP8266, Red/Yellow/Green status LEDs, and 16×2 I2C LCD actively displaying an **Expired** product alert:
-
-![Physical Hardware Prototype](images/Hardware.png.jpeg)
-
-### Computer Vision Scanner
-Live OpenCV ROI capture window detecting label text alongside terminal serial TX and voice alerts:
-
-![Computer Vision Scanner](images/vision.png)
-
-### Customer Tablet UI (`/`)
-Live cart total, basket feed, interactive aisle map, and manual assistance button:
-
-![Customer Tablet Interface](images/Dashboard.png)
-
-### Manager Command Center (`/admin`)
-Real-time revenue analytics, active trolley status, SOS alarm banner, smart shelf inventory panel, and store topology matrix:
-
-![Manager Command Center Dashboard](images/admin.png)
-
-### Terminal & Multilingual Voice Log
-Example serial transmission and live language switching from English to Hindi:
-
-![Terminal Output Log](images/Terminal.png)
 
 ---
 
