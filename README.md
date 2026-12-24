@@ -1,7 +1,7 @@
 <div align="center">
 
 # Smart Trolley
-
+  **Demo** https://drive.google.com/file/d/1JF3Ru3l-q-UqMuykv2sgfFKyc4M89Ea4/view?usp=drive_link
 **AI Vision, IoT Expiry Verification & Multilingual Voice Assistance for Automated Retail**
 
 **Stack:** Python 3.10+ · ESP8266 NodeMCU · OpenCV & Tesseract OCR · Flask-SocketIO
